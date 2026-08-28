@@ -1,0 +1,37 @@
+# ---- segredos ----
+.env
+*.env
+!.env.example
+
+# ---- Python ----
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ipynb_checkpoints/
+
+# ---- Airflow ----
+logs/
+config/airflow.cfg
+plugins/__pycache__/
+
+# ---- fontes de dados (grandes / licenciadas — baixar via docs/setup.md) ----
+sources/*
+!sources/*/
+sources/*/*
+!sources/*/.gitkeep
+
+# ---- estado local de extração (migra pro Airflow na Fase 2) ----
+.watermarks/
+
+# ---- artefatos locais ----
+*.parquet
+*.duckdb
+
+# ---- SO / editor ----
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

@@ -1,0 +1,150 @@
+# Este arquivo é somado automaticamente ao docker-compose.yaml oficial do
+# Airflow (docker compose já faz esse merge quando os dois arquivos estão
+# na mesma pasta). Aqui entram:
+#   - os serviços que o Airflow não traz: as fontes (SQL Server e MySQL) e o
+#     data lake (MinIO);
+#   - ajustes de memória/executor para caber em ~8 GB de RAM (ver
+#     docs/ajustes-ambiente-8gb.md). A arquitetura lógica não muda: para voltar
+#     ao CeleryExecutor ou portar pra nuvem, basta remover os blocos airflow-*.
+
+services:
+  mysql:
+    image: mysql:8.4
+    container_name: mysql_olist
+    restart: unless-stopped
+    command: ["--innodb-buffer-pool-size=256M", "--performance-schema=OFF"]
+    mem_limit: 768m
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: ${MYSQL_DATABASE}
+      MYSQL_USER: ${MYSQL_USER}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    container_name: sqlserver_adventureworks
+    restart: unless-stopped
+    mem_limit: 2560m
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD}
+      MSSQL_PID: Developer
+      MSSQL_MEMORY_LIMIT_MB: "2048"
+    ports:
+      - "1433:1433"
+    volumes:
+      - sqlserver_data:/var/opt/mssql
+      - ./sources/sqlserver_backup:/var/opt/mssql/backup
+
+  minio:
+    image: minio/minio:latest
+    container_name: minio_datalake
+    restart: unless-stopped
+    mem_limit: 512m
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - minio_data:/data
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Sobe, espera o MinIO ficar pronto, cria os 3 buckets (camadas do
+  # Medallion) e encerra. Não precisa rodar de novo depois da 1a vez.
+  minio-init:
+    image: minio/mc:latest
+    container_name: minio_bucket_init
+    depends_on:
+      - minio
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+    entrypoint: >
+      /bin/sh -c "
+      until (mc alias set local http://minio:9000 $${MINIO_ROOT_USER} $${MINIO_ROOT_PASSWORD}) do echo 'aguardando o minio...'; sleep 2; done;
+      mc mb -p local/bronze;
+      mc mb -p local/silver;
+      mc mb -p local/gold;
+      exit 0;
+      "
+
+  # ---- Ajustes no stack oficial do Airflow para caber em ~8 GB ----
+  # LocalExecutor: o scheduler executa as tasks in-process, sem worker Celery.
+  postgres:
+    mem_limit: 384m
+
+  redis:
+    mem_limit: 128m
+
+  airflow-worker:
+    # LocalExecutor não usa worker Celery; só sobe com `--profile celery`.
+    profiles: ["celery"]
+
+  # healthcheck: `airflow jobs check` leva ~9-10s de import+DB nesta CPU e
+  # estourava o timeout padrao de 10s (containers ficavam "unhealthy" mesmo
+  # com os servicos ok). Timeout/start_period folgados resolvem.
+  airflow-apiserver:
+    mem_limit: 768m
+    healthcheck:
+      timeout: 30s
+      interval: 30s
+      start_period: 90s
+    environment:
+      AIRFLOW__CORE__EXECUTOR: LocalExecutor
+      AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+
+  airflow-scheduler:
+    mem_limit: 1024m
+    healthcheck:
+      timeout: 30s
+      interval: 30s
+      start_period: 90s
+    environment:
+      AIRFLOW__CORE__EXECUTOR: LocalExecutor
+      AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+
+  airflow-dag-processor:
+    mem_limit: 640m
+    healthcheck:
+      timeout: 30s
+      interval: 30s
+      start_period: 90s
+    environment:
+      AIRFLOW__CORE__EXECUTOR: LocalExecutor
+      AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+
+  airflow-triggerer:
+    mem_limit: 512m
+    healthcheck:
+      timeout: 30s
+      interval: 30s
+      start_period: 90s
+    environment:
+      AIRFLOW__CORE__EXECUTOR: LocalExecutor
+      AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+
+  airflow-init:
+    environment:
+      AIRFLOW__CORE__EXECUTOR: LocalExecutor
+      AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+
+volumes:
+  mysql_data:
+  sqlserver_data:
+  minio_data:
