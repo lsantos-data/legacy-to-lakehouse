@@ -1,0 +1,10 @@
+# Dependências dos extratores da camada Bronze (ingestion/).
+# Instalar no venv do projeto:  pip install -r requirements-ingestion.txt
+pandas>=2.2
+pyarrow>=16.0
+SQLAlchemy>=2.0
+pymssql>=2.3.0
+PyMySQL>=1.1.0
+minio>=7.2
+requests>=2.32
+python-dotenv>=1.0
