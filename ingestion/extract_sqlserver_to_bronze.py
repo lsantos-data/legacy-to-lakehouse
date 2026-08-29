@@ -6,10 +6,12 @@ vem tudo e o watermark é gravado; nas seguintes só vêm linhas com
 `ModifiedDate > watermark`.
 
 Executar a partir da raiz do projeto:
-    python -m ingestion.extract_sqlserver_to_bronze
+    python -m ingestion.extract_sqlserver_to_bronze                 # todas
+    python -m ingestion.extract_sqlserver_to_bronze --table Person.EmailAddress
 """
 from __future__ import annotations
 
+import argparse
 import logging
 from dataclasses import dataclass
 from datetime import datetime
@@ -52,7 +54,7 @@ TABLES: list[TableSpec] = [
     TableSpec("Sales", "SalesOrderHeader"),
     TableSpec("Sales", "SalesOrderDetail"),
     TableSpec("Sales", "Customer"),
-    TableSpec("Sales", "SpecialOfferProduct"),
+    TableSpec("Person", "EmailAddress"),  # PII -> alvo da fase de governança
     TableSpec("Production", "Product"),
     TableSpec("Person", "Person"),
 ]
@@ -95,14 +97,31 @@ def extract_table(engine, minio, spec: TableSpec) -> int:
     return rows
 
 
-def main() -> None:
+def main(argv: list[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--table",
+        metavar="Schema.Tabela",
+        help="extrai só esta tabela (ex.: Person.EmailAddress); default: todas do escopo",
+    )
+    args = parser.parse_args(argv)
+
+    specs = TABLES
+    if args.table:
+        specs = [s for s in TABLES if s.qualified.lower() == args.table.lower()]
+        if not specs:
+            parser.error(
+                f"tabela {args.table!r} fora do escopo. disponíveis: "
+                + ", ".join(s.qualified for s in TABLES)
+            )
+
     cfg = MSSQLConfig()
     log.info("conectando em SQL Server %s:%s/%s", cfg.host, cfg.port, cfg.database)
     engine = create_engine(cfg.url)
     minio = get_client()
 
     summary: dict[str, int] = {}
-    for spec in TABLES:
+    for spec in specs:
         summary[spec.qualified] = extract_table(engine, minio, spec)
 
     total = sum(summary.values())
