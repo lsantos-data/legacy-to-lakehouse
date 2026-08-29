@@ -73,7 +73,25 @@ x-airflow-common:
     AIRFLOW__SCHEDULER__ENABLE_HEALTH_CHECK: 'true'
     # WARNING: Use _PIP_ADDITIONAL_REQUIREMENTS option ONLY for a quick checks
     # for other purpose (development, test and especially production usage) build/extend Airflow image.
-    _PIP_ADDITIONAL_REQUIREMENTS: ${_PIP_ADDITIONAL_REQUIREMENTS:-}
+    # ==== customização data-eng-portfolio / Fase 2 (remover se re-baixar o compose oficial) ====
+    # deps do pacote ingestion/ reaproveitado das DAGs (mesmo código da Fase 1)
+    _PIP_ADDITIONAL_REQUIREMENTS: ${_PIP_ADDITIONAL_REQUIREMENTS:-pandas pyarrow sqlalchemy pymssql pymysql requests minio python-dotenv}
+    # conexões a partir dos containers: nomes de serviço da rede Docker (não localhost)
+    MSSQL_HOST: sqlserver
+    MSSQL_PORT: "1433"
+    MSSQL_DATABASE: AdventureWorks2022
+    MSSQL_USER: sa
+    MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD}
+    MYSQL_HOST: mysql
+    MYSQL_PORT: "3306"
+    MYSQL_DATABASE: ${MYSQL_DATABASE}
+    MYSQL_USER: ${MYSQL_USER}
+    MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+    MINIO_ENDPOINT: minio:9000
+    MINIO_ROOT_USER: ${MINIO_ROOT_USER}
+    MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+    MINIO_SECURE: "false"
+    # ==== fim da customização ====
     # The following line can be used to set a custom config file, stored in the local config folder
     AIRFLOW_CONFIG: '/opt/airflow/config/airflow.cfg'
   volumes:
@@ -81,6 +99,8 @@ x-airflow-common:
     - ${AIRFLOW_PROJ_DIR:-.}/logs:/opt/airflow/logs
     - ${AIRFLOW_PROJ_DIR:-.}/config:/opt/airflow/config
     - ${AIRFLOW_PROJ_DIR:-.}/plugins:/opt/airflow/plugins
+    # Fase 2: torna o pacote ingestion/ importável dentro das DAGs
+    - ${AIRFLOW_PROJ_DIR:-.}/ingestion:/opt/airflow/dags/ingestion
   user: "${AIRFLOW_UID:-50000}:0"
   depends_on:
     &airflow-common-depends-on
