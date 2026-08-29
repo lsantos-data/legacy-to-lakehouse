@@ -4,9 +4,9 @@ Lê o `.env` da raiz do projeto e expõe:
   - configs de conexão (SQL Server, MySQL, MinIO);
   - o padrão de nomeação de objeto no Bronze
     ({source}/{table}/dt=YYYY-MM-DD/{table}_{ts}.parquet);
-  - helpers de watermark de extração incremental, gravados em arquivos
-    locais dentro de `.watermarks/` (isso é temporário — migra pra dentro
-    do Airflow na Fase 2).
+  - `WATERMARK_DIR` (o read/write de watermark em si mora em
+    `ingestion.common.watermark_store`, que escolhe entre arquivo local e
+    Airflow Variable pela env `WATERMARK_BACKEND`).
 """
 from __future__ import annotations
 
@@ -102,21 +102,5 @@ def bronze_object_name(
     return f"{source}/{table}/dt={dt}/{table}_{ts}.{suffix}"
 
 
-# --------------------------------------------------------------------------- #
-# Watermark de extração incremental (arquivos locais — temporário até a Fase 2)
-# --------------------------------------------------------------------------- #
-def _watermark_file(key: str) -> Path:
-    safe = key.replace("/", "__").replace(".", "_").lower()
-    return WATERMARK_DIR / f"{safe}.txt"
-
-
-def read_watermark(key: str) -> str | None:
-    f = _watermark_file(key)
-    if not f.exists():
-        return None
-    return f.read_text(encoding="utf-8").strip() or None
-
-
-def write_watermark(key: str, value: str) -> None:
-    WATERMARK_DIR.mkdir(exist_ok=True)
-    _watermark_file(key).write_text(str(value), encoding="utf-8")
+# Watermark de extração incremental: ver `ingestion.common.watermark_store`.
+# `WATERMARK_DIR` (acima) é o diretório usado pelo backend de arquivo.

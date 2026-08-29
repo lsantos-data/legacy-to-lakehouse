@@ -91,6 +91,8 @@ x-airflow-common:
     MINIO_ROOT_USER: ${MINIO_ROOT_USER}
     MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
     MINIO_SECURE: "false"
+    # watermark de extração incremental: Airflow Variables (sobrevive a down/up)
+    WATERMARK_BACKEND: airflow_variable
     # ==== fim da customização ====
     # The following line can be used to set a custom config file, stored in the local config folder
     AIRFLOW_CONFIG: '/opt/airflow/config/airflow.cfg'

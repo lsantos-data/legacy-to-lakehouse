@@ -27,12 +27,9 @@ from datetime import date
 import pandas as pd
 import requests
 
-from ingestion.common.config import (
-    bronze_object_name,
-    read_watermark,
-    write_watermark,
-)
+from ingestion.common.config import bronze_object_name
 from ingestion.common.minio_client import get_client, upload_dataframe_parquet
+from ingestion.common.watermark_store import read_watermark, write_watermark
 
 logging.basicConfig(
     level=logging.INFO, format="%(asctime)s %(levelname)-7s %(message)s"

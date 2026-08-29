@@ -19,13 +19,9 @@ from datetime import datetime
 import pandas as pd
 from sqlalchemy import create_engine, text
 
-from ingestion.common.config import (
-    MSSQLConfig,
-    bronze_object_name,
-    read_watermark,
-    write_watermark,
-)
+from ingestion.common.config import MSSQLConfig, bronze_object_name
 from ingestion.common.minio_client import get_client, upload_dataframe_parquet
+from ingestion.common.watermark_store import read_watermark, write_watermark
 
 logging.basicConfig(
     level=logging.INFO, format="%(asctime)s %(levelname)-7s %(message)s"
