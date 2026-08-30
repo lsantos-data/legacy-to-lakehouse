@@ -1,0 +1,21 @@
+version: 2
+
+models:
+  - name: fct_sales_order_items_sqlserver
+    description: "Fato: itens de pedido do AdventureWorks (grain = 1 linha por item)"
+    columns:
+      - name: sales_order_detail_id
+        tests: [unique, not_null]
+
+  - name: fct_order_items_olist
+    description: "Fato: itens de pedido do Olist (grain = 1 linha por item)"
+
+  - name: dim_customers_sqlserver
+    columns:
+      - name: customer_id
+        tests: [unique, not_null]
+
+  - name: dim_customers_olist
+    columns:
+      - name: customer_id
+        tests: [unique, not_null]
