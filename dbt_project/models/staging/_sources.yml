@@ -20,6 +20,7 @@ sources:
       - name: person_person
       - name: person_emailaddress
       - name: production_product
+      - name: sales_salesperson
 
   - name: bronze_mysql
     description: "Olist Brazilian E-commerce (Kaggle), snapshot full por dia."

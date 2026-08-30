@@ -96,3 +96,26 @@ models:
     columns:
       - name: month
         tests: [unique, not_null]
+
+  - name: mart_salesperson_fiscal_year_sqlserver
+    description: >
+      Vendas por vendedor e ano fiscal — formato longo/tidy (uma linha
+      por vendedor+ano), nao PIVOT wide como a view legada original.
+      Ver comentario no .sql pra o porque dessa decisao de modelagem.
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns:
+            - sales_person_id
+            - fiscal_year
+    columns:
+      - name: sales_person_id
+        tests: [not_null]
+      - name: salesperson_name
+        meta: { pii: true, pii_type: "name", masked: true }
+      - name: fiscal_year
+        tests: [not_null]
+      - name: total_vendas
+        tests:
+          - not_null
+          - dbt_utils.expression_is_true:
+              expression: ">= 0"

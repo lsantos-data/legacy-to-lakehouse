@@ -1,6 +1,6 @@
 """Extração incremental do SQL Server (AdventureWorks2022) para o Bronze.
 
-Escopo: só as 6 tabelas listadas em TABLES (não o AdventureWorks inteiro).
+Escopo: só as 7 tabelas listadas em TABLES (não o AdventureWorks inteiro).
 Cada tabela é extraída de forma incremental por `ModifiedDate`: na 1ª execução
 vem tudo e o watermark é gravado; nas seguintes só vêm linhas com
 `ModifiedDate > watermark`.
@@ -53,6 +53,7 @@ TABLES: list[TableSpec] = [
     TableSpec("Person", "EmailAddress"),  # PII -> alvo da fase de governança
     TableSpec("Production", "Product"),
     TableSpec("Person", "Person"),
+    TableSpec("Sales", "SalesPerson"),  # dim de vendedor (fase 10 — mart de ano fiscal)
 ]
 
 

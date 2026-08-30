@@ -61,6 +61,12 @@ models:
       - name: product_id
         tests: [unique, not_null]
 
+  - name: stg_sqlserver__sales_salesperson
+    description: "Vendedores do AdventureWorks (Sales.SalesPerson) — dim nova na fase 10."
+    columns:
+      - name: business_entity_id
+        tests: [unique, not_null]
+
   # --- MySQL / Olist ------------------------------------------------
   - name: stg_mysql__orders
     description: "Pedidos do Olist."
