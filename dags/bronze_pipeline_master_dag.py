@@ -10,8 +10,8 @@ centralizada aqui, sem risco de extração duplicada.
 from __future__ import annotations
 
 import pendulum
-from airflow.sdk import dag
 from airflow.providers.standard.operators.trigger_dagrun import TriggerDagRunOperator
+from airflow.sdk import dag
 
 EXTRACTION_DAGS = [
     ("trigger_sqlserver", "extract_sqlserver_to_bronze"),

@@ -1,0 +1,17 @@
+[sqlfluff]
+dialect = duckdb
+# Templater `jinja` (nao `dbt`): o templater dbt exige o pacote separado
+# sqlfluff-templater-dbt, que pina versoes de dbt-core e conflita facil.
+# Com apply_dbt_builtins o jinja stub-a ref()/source()/config()/etc, e
+# `--ignore templating` (no CI) cobre as macros custom (mask_email etc).
+templater = jinja
+max_line_length = 120
+
+[sqlfluff:templater:jinja]
+apply_dbt_builtins = true
+
+[sqlfluff:rules:aliasing.table]
+aliasing = explicit
+
+[sqlfluff:rules:aliasing.column]
+aliasing = explicit

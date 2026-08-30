@@ -1,0 +1,17 @@
+# Lint config do projeto.
+#
+# ruff >= 0.16 passou a habilitar por padrao um conjunto bem mais amplo
+# de regras (bandit/S, bugbear/B, datetimez/DTZ, ...) que muda entre
+# versoes. Melhor o projeto declarar o que quer do que depender do
+# default: aqui e o baseline classico (pyflakes + erros pycodestyle +
+# ordenacao de import + pyupgrade).
+line-length = 120
+target-version = "py312"
+
+[lint]
+select = ["E", "F", "I", "UP"]
+
+# DTZ (naive datetime) NAO entra de proposito: os `datetime.now()` /
+# `date.today()` aqui geram nomes de particao e de arquivo
+# (dt=YYYY-MM-DD, {table}_{ts}.parquet) e as datas da API do BCB sao
+# date-only. Naive e o comportamento correto, nao um bug de timezone.

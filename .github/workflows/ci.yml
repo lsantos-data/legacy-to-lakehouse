@@ -1,0 +1,68 @@
+name: CI
+
+# CI leve, de proposito: parse/lint estatico, sem subir o stack Docker
+# (SQL Server + MySQL + MinIO + Airflow). O motivo e o mesmo problema
+# de RAM ja documentado na Fase 0 (docs/ajustes-ambiente-8gb.md) — um
+# runner do GitHub tem ainda menos RAM que a maquina local de 8GB que
+# ja precisou de ajuste. O que este workflow pega: SQL/Jinja quebrado,
+# ref()/source() invalido, import faltando em Python — sem precisar de
+# dado real. Um CI "completo" (dbt build contra Bronze real) fica
+# documentado como proximo passo, nao construido — mesmo tratamento
+# que o RBAC multiusuario recebeu na Fase 7.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  lint-python:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install ruff
+      - run: ruff check ingestion/ benchmark/ quality/ dags/
+
+  lint-sql-and-dbt-parse:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install dbt-core dbt-duckdb "sqlfluff[dbt]"
+
+      - name: dbt deps
+        working-directory: dbt_project
+        run: dbt deps
+
+      # Profile minimo, so pra dbt parse/compile ter um target valido —
+      # nao conecta em nada real (path e um arquivo DuckDB descartavel,
+      # criado do zero pelo runner).
+      - name: dbt parse
+        working-directory: dbt_project
+        env:
+          DBT_PROFILES_DIR: ${{ github.workspace }}/dbt_project/.ci
+        run: |
+          mkdir -p .ci
+          cat > .ci/profiles.yml << 'PROFILE'
+          data_eng_portfolio:
+            target: ci
+            outputs:
+              ci:
+                type: duckdb
+                path: /tmp/ci.duckdb
+                threads: 1
+          PROFILE
+          dbt parse
+
+      - name: sqlfluff lint
+        working-directory: dbt_project
+        env:
+          DBT_PROFILES_DIR: ${{ github.workspace }}/dbt_project/.ci
+        run: sqlfluff lint models/ --ignore templating
+        continue-on-error: true  # lint informativo por enquanto — nao bloqueia o build
