@@ -21,3 +21,6 @@ models:
       # Silver = views (leves, sem materializar dado). Ver docs/plano-do-projeto.md
       +materialized: view
       +schema: staging
+    intermediate:
+      +materialized: view
+      +schema: intermediate

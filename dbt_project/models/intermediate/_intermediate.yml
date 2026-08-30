@@ -1,0 +1,23 @@
+version: 2
+
+models:
+  - name: int_sqlserver__person_demographics
+    description: >
+      Migração da view legada [Sales].[vPersonDemographics] do AdventureWorks2022.
+      Faz o shred do XML IndividualSurvey da coluna Demographics de Person.Person
+      em colunas tipadas (regexp_extract, já que DuckDB não tem XQuery T-SQL).
+      1 linha por pessoa com Demographics não nulo (= 19.972; ~18.484 com survey
+      completo, o resto com campos demográficos nulos, igual à view original).
+    columns:
+      - name: business_entity_id
+        description: "FK para stg_sqlserver__person_person.business_entity_id."
+        data_tests:
+          - unique
+          - not_null
+      - name: is_survey_stub
+        description: >
+          true nas ~1.488 linhas que só têm <TotalPurchaseYTD> (sem o survey
+          demográfico). Não filtra nada aqui — consumidores usam
+          `where not is_survey_stub` quando quiserem só respondentes.
+        data_tests:
+          - not_null
