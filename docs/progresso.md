@@ -1,6 +1,6 @@
 # Progresso do projeto — status e decisões
 
-Atualizado após Fase 9. Serve como material de consulta e de preparação
+Atualizado após Fase 10. Serve como material de consulta e de preparação
 pra entrevista — cada decisão aqui tem um "porquê" que vale saber
 explicar de cabeça.
 
@@ -25,6 +25,7 @@ explicar de cabeça.
 | 7 — Governança (masking real + inventário de PII) | ✅ | `0d2ca78` |
 | 8 — Tuning de performance no SQL Server | ✅ | `0c9dc34` |
 | 9 — README + CI + identidade do git | ✅ | `58552b5`, `d7178e2`, `5fa0a4d` |
+| 10 — Extra: mart vendedor/ano fiscal (long/tidy) | ✅ | `7ac917d` |
 
 ## O que existe hoje, de fato
 
@@ -108,6 +109,17 @@ no SQL Server (fonte); no DuckDB/dbt local não existe usuário real pra
 simular isso — documentado como limite conhecido do ambiente, não
 lacuna escondida.
 
+**Extra: mart vendedor/ano fiscal (Fase 10):** migração da última view
+legada identificada na Fase 3 (`Sales.vSalesPersonSalesByFiscalYears`),
+que usa `PIVOT` — ano fiscal virando coluna. Reproduzir isso seria
+reproduzir um anti-padrão: schema muda a cada ano novo, e ferramenta de
+BI já pivota na hora de exibir. O mart ficou em formato longo/tidy (uma
+linha por vendedor+ano) de propósito — decisão de modelagem, não
+tradução mecânica. Exigiu voltar na Fase 1: `Sales.SalesPerson` nunca
+tinha sido extraída (só existia como FK solta em `SalesOrderHeader`).
+55 linhas, 17 vendedores, FY2011–2014, nomes mascarados (reaproveita o
+`mask_name` da Fase 7).
+
 ## Decisões técnicas que valem citar em entrevista
 
 - **Ambiente 100% local, custo zero** — Docker Compose com SQL Server,
@@ -154,8 +166,9 @@ lacuna escondida.
 
 ## O que ainda falta (fases futuras)
 
-Nada do roadmap original — as 9 fases estão fechadas e no ar. Ideias de
-próximos passos, se quiser continuar depois da entrevista:
+Nada do roadmap original — as 9 fases fechadas, mais a Fase 10 (extra)
+estão no ar. Ideias de próximos passos, se quiser continuar depois da
+entrevista:
 
 - CI "completo" (sobe o stack Docker de verdade e roda `dbt build`
   contra dado real) — documentado como decisão consciente de não fazer
@@ -163,6 +176,7 @@ próximos passos, se quiser continuar depois da entrevista:
 - RBAC multiusuário real na camada Gold — hoje só existe no SQL Server
   (fonte); DuckDB local não tem usuário real pra simular isso
   (documentado na Fase 7).
-- `Sales.vIndividualCustomer` e `Sales.vSalesPersonSalesByFiscalYears`
-  (outras views legadas identificadas na Fase 3, não migradas —
-  candidatas a customer-360 e a um mart com PIVOT).
+- `Sales.vIndividualCustomer` (customer-360, precisa de mais 7 tabelas)
+  — identificada na Fase 3, decisão consciente de não fazer: mais
+  volume de tabelas, mas não acrescenta um argumento novo de entrevista
+  além do que a Fase 10 já cobriu.
