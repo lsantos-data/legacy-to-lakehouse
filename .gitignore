@@ -5,6 +5,7 @@
 
 # ---- Python ----
 .venv/
+.venv-quality/
 venv/
 __pycache__/
 *.py[cod]

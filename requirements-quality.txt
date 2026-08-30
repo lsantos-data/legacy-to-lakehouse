@@ -1,0 +1,8 @@
+# Requer Python 3.12 — GE 1.x nao tem wheel de numpy pra 3.14 ainda (ago/2026)
+great-expectations>=1.0,<2.0
+pandas>=2.2
+pyarrow>=16.0
+minio>=7.2
+# deps do pacote ingestion/ (config.py) que o script do GE reusa:
+python-dotenv>=1.0
+SQLAlchemy>=2.0
