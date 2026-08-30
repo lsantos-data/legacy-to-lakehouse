@@ -5,10 +5,11 @@ name: CI
 # de RAM ja documentado na Fase 0 (docs/ajustes-ambiente-8gb.md) — um
 # runner do GitHub tem ainda menos RAM que a maquina local de 8GB que
 # ja precisou de ajuste. O que este workflow pega: SQL/Jinja quebrado,
-# ref()/source() invalido, import faltando em Python — sem precisar de
-# dado real. Um CI "completo" (dbt build contra Bronze real) fica
-# documentado como proximo passo, nao construido — mesmo tratamento
-# que o RBAC multiusuario recebeu na Fase 7.
+# ref()/source() invalido, import faltando em Python, segredo
+# commitado, CVE conhecida em dependencia — sem precisar de dado real.
+# Um CI "completo" (dbt build contra Bronze real) fica documentado como
+# proximo passo, nao construido — mesmo tratamento que o RBAC
+# multiusuario recebeu na Fase 7.
 
 on:
   push:
@@ -66,3 +67,49 @@ jobs:
           DBT_PROFILES_DIR: ${{ github.workspace }}/dbt_project/.ci
         run: sqlfluff lint models/ --ignore templating
         continue-on-error: true  # lint informativo por enquanto — nao bloqueia o build
+
+  secret-scan:
+    # Bloqueante de proposito (sem continue-on-error) — diferente do
+    # sqlfluff, um segredo commitado nao e "estilo a melhorar depois",
+    # e um problema que para o build ali mesmo. Roda em todo push E
+    # pull_request, pra pegar antes de chegar na main.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # gitleaks precisa do historico inteiro, nao so o ultimo commit
+      - name: gitleaks
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  dependency-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pip-audit
+
+      # Informativo por enquanto (mesmo tratamento do sqlfluff) — uma
+      # CVE numa dependencia transitiva sem fix disponivel ainda nao
+      # deveria travar todo push; a ideia e visibilidade continua, nao
+      # bloqueio automatico no dia 1. Documentado aqui, nao escondido.
+      #
+      # Sao 4 arquivos de dependencia no repo (nao 2). requirements-ingestion.txt
+      # cobre tambem o _PIP_ADDITIONAL_REQUIREMENTS do docker-compose.yaml —
+      # mesmo conjunto de pacotes (pandas pyarrow sqlalchemy pymssql pymysql
+      # requests minio python-dotenv), so que sem pin.
+      - name: pip-audit — requirements-ingestion.txt
+        run: pip-audit -r requirements-ingestion.txt
+        continue-on-error: true
+      - name: pip-audit — requirements-dbt.txt
+        run: pip-audit -r requirements-dbt.txt
+        continue-on-error: true
+      - name: pip-audit — requirements-benchmark.txt
+        run: pip-audit -r requirements-benchmark.txt
+        continue-on-error: true
+      - name: pip-audit — requirements-quality.txt
+        run: pip-audit -r requirements-quality.txt
+        continue-on-error: true
