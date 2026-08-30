@@ -1,0 +1,157 @@
+# Data Engineering Portfolio — de backoffice legado a plataforma analítica moderna
+
+Pipeline de dados 100% local e custo zero que simula uma migração real:
+um backoffice corporativo em SQL Server (AdventureWorks) sendo
+modernizado e integrado com dado de e-commerce (Olist, Brasil) e câmbio
+(Banco Central), usando o mesmo stack que aparece nas vagas de Engenheiro
+de Dados Pleno/Sênior no Brasil hoje: **Airflow, dbt, PySpark, SQL
+Server avançado, governança de dados.**
+
+Todo o ambiente sobe com `docker compose up` — sem conta em nuvem, sem
+cartão de crédito, sem serviço pago.
+
+## Arquitetura
+
+```mermaid
+flowchart LR
+    subgraph Fontes
+        SQL[(SQL Server\nAdventureWorks)]
+        MY[(MySQL\nOlist e-commerce)]
+        BCB[API BCB\ncâmbio USD/EUR]
+    end
+
+    subgraph Orquestração
+        AF[Airflow\n4 DAGs, watermark incremental]
+    end
+
+    subgraph Bronze [Bronze — MinIO / Parquet]
+        BZ[Dado bruto,\nparticionado por data]
+    end
+
+    subgraph Silver [Silver — dbt + DuckDB]
+        SV[17 staging models\nsnake_case, tipado, deduplicado]
+    end
+
+    subgraph Gold [Gold — marts de negócio]
+        G1[AdventureWorks\ndim/fact]
+        G2[Olist\ndim/fact]
+        G3[Câmbio\nponte USD ↔ BRL]
+    end
+
+    SQL --> AF
+    MY --> AF
+    BCB --> AF
+    AF --> BZ
+    BZ -->|httpfs, sem etapa de carga| SV
+    SV --> G1
+    SV --> G2
+    SV --> G3
+```
+
+**Por que dois conjuntos de marts, não um fato único?** AdventureWorks e
+Olist são negócios fictícios diferentes — grãos e moedas diferentes.
+Forçar um fato comum seria modelagem artificial só pra parecer mais
+"integrado". A integração real está na ponte de câmbio, que compara
+receita em USD mês a mês entre os dois.
+
+## Stack
+
+| Camada | Tecnologia | Por quê |
+|---|---|---|
+| Orquestração | Apache Airflow 3.3.1 | Padrão de mercado, watermark-based incremental load |
+| Storage | MinIO (S3-compatible) | Simula um data lake sem custo de nuvem |
+| Transformação | dbt-core + dbt-duckdb | Lê Parquet direto via `httpfs`, sem etapa de carga |
+| Warehouse (simulado) | DuckDB | Colunar, zero custo, comportamento parecido com Snowflake/BigQuery |
+| Qualidade de dado | dbt tests + Great Expectations | Duas perguntas diferentes: "minha transformação está certa?" vs "o dado bruto está dentro do esperado?" |
+| Governança | Dynamic Data Masking (SQL Server) | Masking real no motor, não simulado |
+| Benchmark | Pandas vs PySpark | Comparação honesta, não só "porque pediram no requisito" |
+
+## Escala
+
+- **AdventureWorks**: 31.465 pedidos, 121.317 itens de pedido, 19.972 pessoas
+- **Olist**: 99.441 pedidos, ~738 mil pontos de geolocalização
+- **17 modelos de staging**, **74 testes dbt**, **4 DAGs no Airflow**
+
+## Decisões técnicas que valem uma conversa em entrevista
+
+Cada uma dessas tem um "porquê" testado contra o ambiente real, não só
+decidido no papel — detalhes completos em [`docs/progresso.md`](docs/progresso.md).
+
+- **Migração de XML/XQuery pra regex no dbt** — a view legada
+  `Sales.vPersonDemographics` usa `.nodes()/.value()` do T-SQL pra
+  espremer um XML column. DuckDB não tem XQuery; como o schema do XML é
+  fixo e conhecido, migrei pra `regexp_extract`, documentado como
+  trade-off intencional e validado 1:1 contra a view original
+  (19.972 linhas).
+- **Backfill do câmbio em duas janelas** — a extração original só
+  cobria 2020+; os pedidos do AdventureWorks vão de 2011 a 2014, os do
+  Olist de 2016 a 2018. Corrigido com backfill em duas janelas pra
+  respeitar o limite de ~10 anos da API do BCB.
+- **Pandas venceu o PySpark, de propósito** — no volume de teste
+  (~6M linhas), Pandas foi ~3,3× mais rápido. Não é bug: é o overhead
+  fixo de subir a JVM do Spark não se pagando nesse volume. Saber
+  quando **não** usar Spark é tão sênior quanto saber usar.
+- **Masking não viaja com a extração** — Dynamic Data Masking real no
+  SQL Server só protege quem consulta o banco direto. Uma vez extraído
+  pro Parquet, o dado chega em texto puro — por isso o masking é
+  reaplicado de novo na camada Gold, separadamente. Detalhes em
+  [`docs/governanca.md`](docs/governanca.md).
+- **Índice sozinho não ajuda predicado não-sargável** — `WHERE
+  YEAR(OrderDate) = 2013` continua em scan mesmo com índice em
+  `OrderDate`; só reescrever pro formato de range (`>= AND <`) *com*
+  índice de apoio vira seek de verdade (686 → 49 leituras lógicas).
+  Detalhes em [`docs/tuning_sql_server.md`](docs/tuning_sql_server.md).
+- **ProductID mais frequente não é o melhor caso de teste pra Key
+  Lookup** — com um valor muito comum (3,9% da tabela), o otimizador
+  prefere scan a somar milhares de leituras aleatórias. O cenário de
+  Key Lookup só aparece de verdade com um valor seletivo (0,09%).
+
+## Como rodar
+
+> **Pré-requisitos**: Docker + Docker Compose, ~8GB de RAM livres.
+> Testado em WSL2 (Windows). Ver [`docs/setup.md`](docs/setup.md) pra
+> ajustes de ambiente com pouca RAM.
+
+```bash
+git clone https://github.com/lsantos-data/data-eng-portfolio.git
+cd data-eng-portfolio
+
+cp .env.example .env   # ajuste as credenciais se quiser
+
+docker compose up -d
+```
+
+Airflow sobe em `http://localhost:8080`. As DAGs de extração rodam sob
+demanda via `bronze_pipeline_master` (schedule `@daily`).
+
+Pra rodar as transformações dbt localmente (fora do Airflow):
+```bash
+cd dbt_project
+dbt deps
+dbt run
+dbt test
+```
+
+## Estrutura do repositório
+
+```
+ingestion/       # scripts de extração (SQL Server, MySQL, API BCB) → Bronze
+dags/            # 4 DAGs do Airflow
+dbt_project/     # staging (Silver) + marts (Gold), testes, macros
+quality/         # checagem de qualidade na Bronze (Great Expectations)
+benchmark/       # comparação Pandas vs PySpark
+sql/             # scripts de governança e tuning no SQL Server (fonte)
+docs/            # decisões técnicas detalhadas, fase a fase
+```
+
+## Documentação detalhada
+
+- [`docs/progresso.md`](docs/progresso.md) — decisão por decisão, fase a fase, com números reais
+- [`docs/governanca.md`](docs/governanca.md) — masking, PII, RBAC
+- [`docs/tuning_sql_server.md`](docs/tuning_sql_server.md) — índices, planos de execução, antes/depois
+
+---
+
+Construído por [Lucas Santos](https://github.com/lsantos-data) como
+projeto de portfólio — todo o dado usado é sintético ou público
+(AdventureWorks, dataset Olist no Kaggle, API pública do Banco Central).
