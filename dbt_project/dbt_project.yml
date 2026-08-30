@@ -24,3 +24,7 @@ models:
     intermediate:
       +materialized: view
       +schema: intermediate
+    marts:
+      # Gold = tabelas materializadas (marts consumidos por BI). Ver docs/plano-do-projeto.md
+      +materialized: table
+      +schema: marts

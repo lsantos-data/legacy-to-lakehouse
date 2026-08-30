@@ -2,27 +2,31 @@
 
 Terceira fonte do pipeline (cobre o diferencial "integração de múltiplos
 serviços e APIs"). Usa o SGS (Sistema Gerenciador de Séries Temporais),
-gratuito e sem autenticação:
+gratuito e sem autenticação, consultando por intervalo de datas:
 
-    https://api.bcb.gov.br/dados/serie/bcdata.sgs.{codigo}/dados/ultimos/{n}?formato=json
+    https://api.bcb.gov.br/dados/serie/bcdata.sgs.{codigo}/dados?formato=json&dataInicial=..&dataFinal=..
 
-O SGS limita a janela de `ultimos/N` (N grande devolve HTTP 400), então
-aqui a consulta é por intervalo de datas: de START_DATE até hoje.
+O SGS rejeita (HTTP 406) janelas maiores que ~10 anos em séries diárias.
 
 Séries extraídas (câmbio de venda, diário):
     - usd_brl -> código 1
     - eur_brl -> código 21619
 
-Incremental: watermark na coluna de data da série. Rodar de novo no mesmo
-dia não traz linha nova.
+Dois modos:
+  - incremental (padrão): de START_DATE até hoje, filtrado pelo watermark
+    (a coluna `data`). Rodar de novo no mesmo dia não traz linha nova.
+  - backfill (`--start`): baixa a janela inteira [--start, --end], NÃO usa
+    nem move o watermark (é carga histórica pontual).
 
 Executar a partir da raiz do projeto:
     python -m ingestion.extract_bcb_api_to_bronze
+    python -m ingestion.extract_bcb_api_to_bronze --start 01/01/2011 --end 31/12/2014
 """
 from __future__ import annotations
 
+import argparse
 import logging
-from datetime import date
+from datetime import date, datetime
 
 import pandas as pd
 import requests
@@ -41,7 +45,7 @@ BASE_URL = (
     "https://api.bcb.gov.br/dados/serie/bcdata.sgs.{code}/dados"
     "?formato=json&dataInicial={inicio}&dataFinal={fim}"
 )
-START_DATE = "01/01/2020"  # janela < 10 anos: o SGS rejeita intervalos maiores em séries diárias
+START_DATE = "01/01/2020"  # janela < 10 anos: o SGS rejeita intervalos maiores
 TIMEOUT = 30
 
 SERIES: dict[str, int] = {
@@ -50,10 +54,13 @@ SERIES: dict[str, int] = {
 }
 
 
-def fetch_series(code: int) -> pd.DataFrame:
-    url = BASE_URL.format(
-        code=code, inicio=START_DATE, fim=date.today().strftime("%d/%m/%Y")
-    )
+def _fmt(d: str) -> str:
+    """Valida/normaliza uma data dd/mm/yyyy."""
+    return datetime.strptime(d, "%d/%m/%Y").strftime("%d/%m/%Y")
+
+
+def fetch_series(code: int, inicio: str, fim: str) -> pd.DataFrame:
+    url = BASE_URL.format(code=code, inicio=inicio, fim=fim)
     resp = requests.get(url, timeout=TIMEOUT, headers={"User-Agent": "data-eng-portfolio/0.1"})
     resp.raise_for_status()
     payload = resp.json()  # [{"data": "dd/mm/aaaa", "valor": "5.1234"}, ...]
@@ -64,11 +71,13 @@ def fetch_series(code: int) -> pd.DataFrame:
     return df.sort_values("data").reset_index(drop=True)
 
 
-def extract_series(minio, name: str, code: int) -> int:
+def extract_series(
+    minio, name: str, code: int, inicio: str, fim: str, *, use_watermark: bool
+) -> int:
     wm_key = f"{SOURCE}/{name}"
-    last_wm = read_watermark(wm_key)
+    last_wm = read_watermark(wm_key) if use_watermark else None
 
-    df = fetch_series(code)
+    df = fetch_series(code, inicio, fim)
     if last_wm:
         df = df[df["data"] > pd.Timestamp(last_wm)]
 
@@ -81,23 +90,35 @@ def extract_series(minio, name: str, code: int) -> int:
     obj = bronze_object_name(SOURCE, name)
     size = upload_dataframe_parquet(minio, df, obj)
     log.info(
-        "%-10s  %4d observações -> s3://bronze/%s  (%d KB)",
-        name,
-        rows,
-        obj,
-        size // 1024,
+        "%-10s  %4d observações [%s..%s] -> s3://bronze/%s  (%d KB)",
+        name, rows, inicio, fim, obj, size // 1024,
     )
 
-    write_watermark(wm_key, df["data"].max().isoformat())
-    log.info("%-10s  watermark -> %s", name, df["data"].max().date().isoformat())
+    if use_watermark:
+        write_watermark(wm_key, df["data"].max().isoformat())
+        log.info("%-10s  watermark -> %s", name, df["data"].max().date().isoformat())
     return rows
 
 
-def main() -> None:
+def main(argv: list[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--start", metavar="dd/mm/yyyy",
+                        help="modo backfill: baixa a janela inteira, sem watermark")
+    parser.add_argument("--end", metavar="dd/mm/yyyy",
+                        help="fim da janela (default: hoje)")
+    args = parser.parse_args(argv)
+
+    backfill = args.start is not None
+    inicio = _fmt(args.start) if args.start else START_DATE
+    fim = _fmt(args.end) if args.end else date.today().strftime("%d/%m/%Y")
+    log.info("modo=%s  janela=%s..%s", "backfill" if backfill else "incremental", inicio, fim)
+
     minio = get_client()
     summary: dict[str, int] = {}
     for name, code in SERIES.items():
-        summary[name] = extract_series(minio, name, code)
+        summary[name] = extract_series(
+            minio, name, code, inicio, fim, use_watermark=not backfill
+        )
 
     total = sum(summary.values())
     log.info("=== resumo api_bcb -> bronze ===")
