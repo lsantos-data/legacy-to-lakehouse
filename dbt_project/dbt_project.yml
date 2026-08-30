@@ -1,0 +1,23 @@
+name: 'data_eng_portfolio'
+version: '1.0.0'
+config-version: 2
+
+profile: 'data_eng_portfolio'
+
+model-paths: ["models"]
+analysis-paths: ["analyses"]
+test-paths: ["tests"]
+seed-paths: ["seeds"]
+macro-paths: ["macros"]
+snapshot-paths: ["snapshots"]
+
+clean-targets:
+  - "target"
+  - "dbt_packages"
+
+models:
+  data_eng_portfolio:
+    staging:
+      # Silver = views (leves, sem materializar dado). Ver docs/plano-do-projeto.md
+      +materialized: view
+      +schema: staging

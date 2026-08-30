@@ -1,0 +1,45 @@
+version: 2
+
+# Bronze = Parquet no MinIO (bucket `bronze`), lido direto pelo DuckDB via httpfs.
+# Não há passo de "load no warehouse": o external_location abaixo aponta pro
+# glob de Parquet e o dbt-duckdb monta a relação em cima disso.
+#
+# Padrão de path no Bronze: {source}/{table}/dt=YYYY-MM-DD/{table}_{ts}.parquet
+# hive_partitioning=1 -> expõe `dt` como coluna (usado no staging pra pegar a
+# última foto / deduplicar).
+
+sources:
+  - name: bronze_sqlserver
+    description: "AdventureWorks2022 extraído incrementalmente (por ModifiedDate)."
+    meta:
+      external_location: "read_parquet('s3://bronze/sqlserver/{name}/dt=*/*.parquet', hive_partitioning = 1, union_by_name = 1)"
+    tables:
+      - name: sales_salesorderheader
+      - name: sales_salesorderdetail
+      - name: sales_customer
+      - name: person_person
+      - name: person_emailaddress
+      - name: production_product
+
+  - name: bronze_mysql
+    description: "Olist Brazilian E-commerce (Kaggle), snapshot full por dia."
+    meta:
+      external_location: "read_parquet('s3://bronze/mysql/{name}/dt=*/*.parquet', hive_partitioning = 1, union_by_name = 1)"
+    tables:
+      - name: customers
+      - name: orders
+      - name: order_items
+      - name: order_payments
+      - name: order_reviews
+      - name: products
+      - name: sellers
+      - name: geolocation
+      - name: product_category_translation
+
+  - name: bronze_api_bcb
+    description: "Séries diárias de câmbio (venda) do SGS / Banco Central."
+    meta:
+      external_location: "read_parquet('s3://bronze/api_bcb/{name}/dt=*/*.parquet', hive_partitioning = 1, union_by_name = 1)"
+    tables:
+      - name: usd_brl
+      - name: eur_brl

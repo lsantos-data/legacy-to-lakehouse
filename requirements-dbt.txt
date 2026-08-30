@@ -1,0 +1,4 @@
+# Camadas Silver/Gold — dbt-core com adapter DuckDB (lê Parquet direto do MinIO).
+# Instalar no venv do projeto:  pip install -r requirements-dbt.txt
+dbt-core>=1.9
+dbt-duckdb>=1.9
