@@ -1,6 +1,6 @@
 # Progresso do projeto — status e decisões
 
-Atualizado após Fase 5. Serve como material de consulta e de preparação
+Atualizado após Fase 7. Serve como material de consulta e de preparação
 pra entrevista — cada decisão aqui tem um "porquê" que vale saber
 explicar de cabeça.
 
@@ -14,7 +14,9 @@ explicar de cabeça.
 | 3 — dbt + Silver + migração de view legada | ✅ | `4fcfaa5`, `9214e35` |
 | 4 — Gold (marts de negócio) | ✅ | `ee0e483`, `7e28243` |
 | 5 — Benchmark Pandas vs PySpark | ✅ | `92e2d89` |
-| 6 — Qualidade de dados (dbt tests + docs) | 🔜 próxima |
+| 6 — Qualidade de dados (dbt tests + docs + Great Expectations) | ✅ | `ccb0db3`, `321330a` |
+| 7 — Governança (masking real + inventário de PII) | ✅ | `1a543e1` |
+| 8 — Tuning de performance no SQL Server | 🔜 próxima |
 
 ## O que existe hoje, de fato
 
@@ -69,6 +71,35 @@ principal). Resultado: Pandas ~3,3× mais rápido nesse volume — esperado,
 já que o overhead fixo de subir a JVM do Spark só se paga em volumes
 bem maiores que cabem mal (ou não cabem) na RAM de um processo só.
 
+**Testes e documentação (Fase 6):** 74 testes dbt (PK/FK em todos os 17
+staging + marts, `dbt_utils` pra chave composta em `fct_order_items_olist`,
+um teste customizado validando que `line_total` bate com o cálculo
+`qtd * preço * (1 - desconto)`, não só que não é nulo). Great
+Expectations roda separado, sobre o Bronze bruto (não o Silver) — pegou
+~25-30 linhas de `geolocation` geocodificadas fora do Brasil (erro
+conhecido do dataset Olist), que o staging filtra na origem certa. As
+duas camadas respondem perguntas diferentes: dbt testa a
+*transformação*, GE testa o *dado que chegou hoje*. GE roda num venv
+isolado (`uv`, Python 3.12 — GE 1.x ainda não tem wheel de numpy pra
+3.14).
+
+**Governança e PII (Fase 7):** Dynamic Data Masking real no SQL Server
+(`email()`/`partial()`, sintaxe granular de `UNMASK` do SQL Server
+2022) mais um login `governanca_analista` sem `UNMASK` pra provar que
+funciona no motor, não só no papel. Achado real testando: sysadmin
+(`sa`, usado pela extração) tem bypass **implícito** de DDM — vê dado
+real com ou sem grant explícito, ao contrário do que a spec original
+assumia (corrigido depois de validar contra o ambiente real). Como o
+masking do SQL Server não viaja com a extração pro Parquet, a máscara é
+reaplicada de novo na Gold (`dim_customers_sqlserver`, via macro
+`mask_email`/`mask_name`) — a lição central da fase: masking é
+propriedade de cada ponto de acesso, não do dado em si. Inventário de
+PII automatizado via tag `meta.pii` no `schema.yml` + macro
+`dbt run-operation pii_inventory`. RBAC multiusuário de verdade fica só
+no SQL Server (fonte); no DuckDB/dbt local não existe usuário real pra
+simular isso — documentado como limite conhecido do ambiente, não
+lacuna escondida.
+
 ## Decisões técnicas que valem citar em entrevista
 
 - **Ambiente 100% local, custo zero** — Docker Compose com SQL Server,
@@ -101,13 +132,19 @@ bem maiores que cabem mal (ou não cabem) na RAM de um processo só.
   outro. Os arquivos Parquet são baixados uma única vez pro disco local
   antes de comparar, isolando a variável medida (motor de processamento)
   da variável de I/O de rede.
+- **Masking reaplicado na Gold, separado do masking do SQL Server** —
+  DDM na fonte só protege quem consulta o SQL Server direto; o Parquet
+  extraído pro Bronze tem o dado real, então a máscara precisa ser
+  reaplicada na camada que os consumidores de fato leem (Gold), não só
+  na origem.
+- **RBAC simulado só onde é real** — SQL Server tem usuários de verdade
+  (`governanca_analista` vs `sa`), então o RBAC ali é real, testado no
+  motor. DuckDB é embutido, sem conceito de usuário — não dá pra simular
+  RBAC lá sem inventar algo que não corresponde a nada de produção;
+  documentado como limite do ambiente em vez de forçar uma simulação
+  falsa.
 
 ## O que ainda falta (fases futuras)
 
-- **Fase 6** — testes de qualidade mais completos (dbt tests + Great
-  Expectations) e `dbt docs` publicado.
-- **Fase 7** — governança: mascaramento de PII sobre
-  `person_emailaddress`/`person_person` (dado sensível real, não
-  sintético), controle de acesso, catálogo.
 - **Fase 8** — tuning de performance no SQL Server.
 - **Fase 9** — CI (GitHub Actions) e portfólio final.
