@@ -113,8 +113,8 @@ decidido no papel — detalhes completos em [`docs/progresso.md`](docs/progresso
 > ajustes de ambiente com pouca RAM.
 
 ```bash
-git clone https://github.com/lsantos-data/data-eng-portfolio.git
-cd data-eng-portfolio
+git clone https://github.com/lsantos-data/legacy-to-lakehouse.git
+cd legacy-to-lakehouse
 
 cp .env.example .env   # ajuste as credenciais se quiser
 
