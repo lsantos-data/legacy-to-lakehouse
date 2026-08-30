@@ -15,34 +15,34 @@ cartão de crédito, sem serviço pago.
 ```mermaid
 flowchart LR
     subgraph Fontes
-        SQL[(SQL Server\nAdventureWorks)]
-        MY[(MySQL\nOlist e-commerce)]
-        BCB[API BCB\ncâmbio USD/EUR]
+        SQL[("SQL Server<br/>AdventureWorks")]
+        MY[("MySQL<br/>Olist e-commerce")]
+        BCB["API BCB<br/>câmbio USD/EUR"]
     end
 
-    subgraph Orquestração
-        AF[Airflow\n4 DAGs, watermark incremental]
+    subgraph Orquestracao["Orquestração"]
+        AF["Airflow<br/>4 DAGs, watermark incremental"]
     end
 
-    subgraph Bronze [Bronze — MinIO / Parquet]
-        BZ[Dado bruto,\nparticionado por data]
+    subgraph Bronze["Bronze — MinIO / Parquet"]
+        BZ["Dado bruto,<br/>particionado por data"]
     end
 
-    subgraph Silver [Silver — dbt + DuckDB]
-        SV[17 staging models\nsnake_case, tipado, deduplicado]
+    subgraph Silver["Silver — dbt + DuckDB"]
+        SV["17 staging models<br/>snake_case, tipado, deduplicado"]
     end
 
-    subgraph Gold [Gold — marts de negócio]
-        G1[AdventureWorks\ndim/fact]
-        G2[Olist\ndim/fact]
-        G3[Câmbio\nponte USD ↔ BRL]
+    subgraph Gold["Gold — marts de negócio"]
+        G1["AdventureWorks<br/>dim/fact"]
+        G2["Olist<br/>dim/fact"]
+        G3["Câmbio<br/>ponte USD ↔ BRL"]
     end
 
     SQL --> AF
     MY --> AF
     BCB --> AF
     AF --> BZ
-    BZ -->|httpfs, sem etapa de carga| SV
+    BZ -->|"httpfs, sem etapa de carga"| SV
     SV --> G1
     SV --> G2
     SV --> G3
@@ -118,11 +118,14 @@ cd data-eng-portfolio
 
 cp .env.example .env   # ajuste as credenciais se quiser
 
+docker compose up airflow-init   # só no 1º boot
 docker compose up -d
 ```
 
 Airflow sobe em `http://localhost:8080`. As DAGs de extração rodam sob
-demanda via `bronze_pipeline_master` (schedule `@daily`).
+demanda via `bronze_pipeline_master` (schedule `@daily`). Detalhes de
+troubleshooting e ajustes pra ambiente com pouca RAM em
+[`docs/setup.md`](docs/setup.md).
 
 Pra rodar as transformações dbt localmente (fora do Airflow):
 ```bash
@@ -141,6 +144,7 @@ dbt_project/     # staging (Silver) + marts (Gold), testes, macros
 quality/         # checagem de qualidade na Bronze (Great Expectations)
 benchmark/       # comparação Pandas vs PySpark
 sql/             # scripts de governança e tuning no SQL Server (fonte)
+scripts/         # carga inicial das fontes (restore do .bak, load dos CSVs)
 docs/            # decisões técnicas detalhadas, fase a fase
 ```
 
