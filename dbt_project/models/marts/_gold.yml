@@ -7,6 +7,12 @@ models:
     columns:
       - name: customer_id
         tests: [unique, not_null]
+      - name: first_name
+        meta: { pii: true, pii_type: "name", masked: true }
+      - name: last_name
+        meta: { pii: true, pii_type: "name", masked: true }
+      - name: email_address
+        meta: { pii: true, pii_type: "email", masked: true }
 
   - name: dim_products_sqlserver
     description: "Dimensao de produtos do AdventureWorks."

@@ -17,9 +17,11 @@ demographics as (
 select
     c.customer_id,
     p.business_entity_id as person_id,
-    p.first_name,
-    p.last_name,
-    e.email_address,
+    -- Mascarado por padrao (ver macros/pii_masking.sql — a mascara do
+    -- SQL Server nao chega ate aqui, entao reaplicamos na Gold).
+    {{ mask_name('p.first_name') }} as first_name,
+    {{ mask_name('p.last_name') }} as last_name,
+    {{ mask_email('e.email_address') }} as email_address,
     d.marital_status,
     d.yearly_income,
     d.education,

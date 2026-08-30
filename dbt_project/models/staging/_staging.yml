@@ -1,7 +1,7 @@
 version: 2
 
 # Os nomes de coluna abaixo foram conferidos 1:1 com os SELECTs dos
-# staging models — todos batem, nenhuma correcao foi necessaria.
+# staging models — todos batem.
 
 models:
   # --- SQL Server / AdventureWorks --------------------------------
@@ -36,6 +36,10 @@ models:
     columns:
       - name: business_entity_id
         tests: [unique, not_null]
+      - name: first_name
+        meta: { pii: true, pii_type: "name" }
+      - name: last_name
+        meta: { pii: true, pii_type: "name" }
 
   - name: stg_sqlserver__person_emailaddress
     description: >
@@ -46,6 +50,9 @@ models:
       - name: business_entity_id
         tests: [not_null]
       - name: email_address
+        meta:
+          pii: true
+          pii_type: "email"
         tests: [not_null]
 
   - name: stg_sqlserver__production_product
