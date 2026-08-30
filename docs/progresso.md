@@ -1,22 +1,30 @@
 # Progresso do projeto — status e decisões
 
-Atualizado após Fase 7. Serve como material de consulta e de preparação
+Atualizado após Fase 9. Serve como material de consulta e de preparação
 pra entrevista — cada decisão aqui tem um "porquê" que vale saber
 explicar de cabeça.
+
+> **Nota sobre os hashes de commit deste documento**: os commits das
+> Fases 0–8 foram reescritos com `git filter-repo` (Fase 9, parte 3/3)
+> pra corrigir a identidade dos 3 commits mais antigos, que tinham
+> saído com um e-mail errado (default de sessão do agente, não o e-mail
+> real do autor). Os hashes abaixo já são os finais, pós-rewrite — não
+> vão mudar de novo.
 
 ## Onde estamos
 
 | Fase | Status | Commit(s) |
 |---|---|---|
-| 0 — Ambiente local | ✅ | `78553d0` |
-| 1 — Extração → Bronze | ✅ | `707a3a2`, `9adcbdc` |
-| 2 — Orquestração (Airflow) | ✅ | `d6f1e9d`, `46f4350` |
-| 3 — dbt + Silver + migração de view legada | ✅ | `4fcfaa5`, `9214e35` |
-| 4 — Gold (marts de negócio) | ✅ | `ee0e483`, `7e28243` |
-| 5 — Benchmark Pandas vs PySpark | ✅ | `92e2d89` |
-| 6 — Qualidade de dados (dbt tests + docs + Great Expectations) | ✅ | `ccb0db3`, `321330a` |
-| 7 — Governança (masking real + inventário de PII) | ✅ | `1a543e1` |
-| 8 — Tuning de performance no SQL Server | 🔜 próxima |
+| 0 — Ambiente local | ✅ | `9b8c417` |
+| 1 — Extração → Bronze | ✅ | `dce2900`, `5a97f1c` |
+| 2 — Orquestração (Airflow) | ✅ | `d0c690f`, `27c4ab7` |
+| 3 — dbt + Silver + migração de view legada | ✅ | `12b67ed`, `f167dc3` |
+| 4 — Gold (marts de negócio) | ✅ | `767b3ac`, `1758174` |
+| 5 — Benchmark Pandas vs PySpark | ✅ | `7b07276` |
+| 6 — Qualidade de dados (dbt tests + docs + Great Expectations) | ✅ | `d150eb2`, `732b9c1` |
+| 7 — Governança (masking real + inventário de PII) | ✅ | `0d2ca78` |
+| 8 — Tuning de performance no SQL Server | ✅ | `0c9dc34` |
+| 9 — README + CI + identidade do git | ✅ | `58552b5`, `d7178e2`, `5fa0a4d` |
 
 ## O que existe hoje, de fato
 
@@ -146,5 +154,15 @@ lacuna escondida.
 
 ## O que ainda falta (fases futuras)
 
-- **Fase 8** — tuning de performance no SQL Server.
-- **Fase 9** — CI (GitHub Actions) e portfólio final.
+Nada do roadmap original — as 9 fases estão fechadas e no ar. Ideias de
+próximos passos, se quiser continuar depois da entrevista:
+
+- CI "completo" (sobe o stack Docker de verdade e roda `dbt build`
+  contra dado real) — documentado como decisão consciente de não fazer
+  na Fase 9, pelo mesmo motivo de RAM da Fase 0.
+- RBAC multiusuário real na camada Gold — hoje só existe no SQL Server
+  (fonte); DuckDB local não tem usuário real pra simular isso
+  (documentado na Fase 7).
+- `Sales.vIndividualCustomer` e `Sales.vSalesPersonSalesByFiscalYears`
+  (outras views legadas identificadas na Fase 3, não migradas —
+  candidatas a customer-360 e a um mart com PIVOT).
