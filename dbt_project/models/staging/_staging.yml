@@ -1,0 +1,159 @@
+version: 2
+
+# Os nomes de coluna abaixo foram conferidos 1:1 com os SELECTs dos
+# staging models — todos batem, nenhuma correcao foi necessaria.
+
+models:
+  # --- SQL Server / AdventureWorks --------------------------------
+  - name: stg_sqlserver__sales_salesorderheader
+    description: "Cabecalho de pedidos do AdventureWorks, renomeado pra snake_case."
+    columns:
+      - name: sales_order_id
+        tests: [unique, not_null]
+      - name: customer_id
+        tests: [not_null]
+      - name: order_date
+        tests: [not_null]
+
+  - name: stg_sqlserver__sales_salesorderdetail
+    description: "Itens de pedido do AdventureWorks (grain = 1 linha por item)."
+    columns:
+      - name: sales_order_detail_id
+        tests: [unique, not_null]
+      - name: sales_order_id
+        tests: [not_null]
+      - name: product_id
+        tests: [not_null]
+
+  - name: stg_sqlserver__sales_customer
+    description: "Clientes do AdventureWorks."
+    columns:
+      - name: customer_id
+        tests: [unique, not_null]
+
+  - name: stg_sqlserver__person_person
+    description: "Pessoas do AdventureWorks (Person.Person)."
+    columns:
+      - name: business_entity_id
+        tests: [unique, not_null]
+
+  - name: stg_sqlserver__person_emailaddress
+    description: >
+      Emails do AdventureWorks. Nao testamos unique em business_entity_id
+      aqui de proposito — uma pessoa pode ter mais de um email na tabela
+      original (EmailAddressID e o PK real, nao BusinessEntityID).
+    columns:
+      - name: business_entity_id
+        tests: [not_null]
+      - name: email_address
+        tests: [not_null]
+
+  - name: stg_sqlserver__production_product
+    description: "Catalogo de produtos do AdventureWorks."
+    columns:
+      - name: product_id
+        tests: [unique, not_null]
+
+  # --- MySQL / Olist ------------------------------------------------
+  - name: stg_mysql__orders
+    description: "Pedidos do Olist."
+    columns:
+      - name: order_id
+        tests: [unique, not_null]
+      - name: customer_id
+        tests: [not_null]
+
+  - name: stg_mysql__order_items
+    description: "Itens de pedido do Olist (grain = 1 linha por item, chave composta order_id + order_item_id)."
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns:
+            - order_id
+            - order_item_id
+    columns:
+      - name: order_id
+        tests: [not_null]
+      - name: product_id
+        tests: [not_null]
+
+  - name: stg_mysql__order_payments
+    description: >
+      Pagamentos do Olist. Nao e unique em order_id de proposito — um
+      pedido pode ter mais de uma parcela/forma de pagamento.
+    columns:
+      - name: order_id
+        tests: [not_null]
+
+  - name: stg_mysql__order_reviews
+    description: "Avaliacoes de pedido do Olist."
+    columns:
+      - name: review_id
+        tests: [not_null]
+      - name: order_id
+        tests: [not_null]
+      - name: review_score
+        tests:
+          - dbt_utils.expression_is_true:
+              expression: "between 1 and 5"
+
+  - name: stg_mysql__customers
+    description: "Clientes do Olist."
+    columns:
+      - name: customer_id
+        tests: [unique, not_null]
+
+  - name: stg_mysql__products
+    description: "Catalogo de produtos do Olist."
+    columns:
+      - name: product_id
+        tests: [unique, not_null]
+
+  - name: stg_mysql__sellers
+    description: "Vendedores do Olist."
+    columns:
+      - name: seller_id
+        tests: [unique, not_null]
+
+  - name: stg_mysql__geolocation
+    description: >
+      Coordenadas por prefixo de CEP do Olist. Nao e unique em
+      geolocation_zip_code_prefix de proposito — varios pontos legitimos
+      por prefixo (por isso o benchmark da Fase 5 agrega por media).
+    columns:
+      - name: geolocation_zip_code_prefix
+        tests: [not_null]
+      - name: geolocation_lat
+        tests:
+          - dbt_utils.expression_is_true:
+              expression: "between -35 and 6"
+      - name: geolocation_lng
+        tests:
+          - dbt_utils.expression_is_true:
+              expression: "between -75 and -30"
+
+  - name: stg_mysql__product_category_translation
+    description: "Traducao de categoria de produto do Olist (PT -> EN)."
+    columns:
+      - name: product_category_name
+        tests: [unique, not_null]
+
+  # --- API BCB --------------------------------------------------------
+  - name: stg_api_bcb__usd_brl
+    description: "Cotacao diaria USD/BRL (serie SGS do Banco Central)."
+    columns:
+      - name: rate_date
+        tests: [unique, not_null]
+      - name: usd_brl_rate
+        tests:
+          - dbt_utils.expression_is_true:
+              expression: "> 0"
+
+  - name: stg_api_bcb__eur_brl
+    description: "Cotacao diaria EUR/BRL (serie SGS do Banco Central)."
+    columns:
+      - name: rate_date
+        tests: [unique, not_null]
+      - name: eur_brl_rate
+        tests:
+          - dbt_utils.expression_is_true:
+              expression: "> 0"

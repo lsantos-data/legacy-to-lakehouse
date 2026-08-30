@@ -30,4 +30,11 @@ renamed as (
     from deduped
 )
 
+-- Remove pontos geocodificados fora do Brasil (erro conhecido do
+-- dataset Olist — ~25-30 linhas de 738k, ex: CEP do RS geocodificado
+-- nas Filipinas). Nao e interpretacao de negocio: sao coordenadas
+-- fisicamente impossiveis pra um CEP brasileiro. Ausencia de dado
+-- geografico pra esses poucos CEPs e melhor que dado errado.
 select * from renamed
+where geolocation_lat between -35 and 6
+  and geolocation_lng between -75 and -30

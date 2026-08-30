@@ -43,6 +43,10 @@ spark-warehouse/
 metastore_db/
 derby.log
 
+# ---- quality fase 6 ----
+quality/data/
+gx/
+
 # ---- SO / editor ----
 .DS_Store
 Thumbs.db
