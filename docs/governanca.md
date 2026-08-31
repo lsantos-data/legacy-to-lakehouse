@@ -1,17 +1,19 @@
-# Governança de dados — Fase 7
+# Governança de dados — Fase 7 (tabela abaixo atualizada na Fase 10)
 
 ## Onde tem PII no projeto
 
 | Origem | Campo | Tipo | Mascarado no SQL Server? | Mascarado no Gold? |
 |---|---|---|---|---|
-| AdventureWorks (`Person.EmailAddress`) | `EmailAddress` | email | Sim (DDM, `email()`) — mas `sysadmin` ve real | Sim (`mask_email`) |
-| AdventureWorks (`Person.Person`) | `FirstName` | nome | Sim (DDM, `partial`) — mas `sysadmin` ve real | Sim (`mask_name`) |
-| AdventureWorks (`Person.Person`) | `LastName` | nome | Sim (DDM, `partial`) — mas `sysadmin` ve real | Sim (`mask_name`) |
+| AdventureWorks (`Person.EmailAddress`) | `EmailAddress` | email | Sim (DDM, `email()`) | Sim (`mask_email`) |
+| AdventureWorks (`Person.Person`) | `FirstName` | nome | Sim (DDM, `partial`) | Sim (`mask_name`) |
+| AdventureWorks (`Person.Person`) | `LastName` | nome | Sim (DDM, `partial`) | Sim (`mask_name`) |
+| AdventureWorks (`Sales.SalesPerson` → nome do vendedor, Fase 10) | `salesperson_name` | nome | Sim — mesma coluna `Person.Person.FirstName/LastName` já mascarada na Fase 7, só acessada via `business_entity_id = sales_person_id` | Sim (`mask_name`, em `mart_salesperson_fiscal_year_sqlserver`) |
 
-Rode `dbt run-operation pii_inventory` pra ver essa tabela gerada
-automaticamente a partir das tags `meta.pii` do projeto (fonte de
-verdade fica no `schema.yml`, não neste documento — se um campo novo de
-PII entrar, marca lá e o inventário atualiza sozinho).
+`dbt run-operation pii_inventory` retorna 7 linhas hoje (3 no Silver +
+4 no Gold) — rode você mesmo pra conferir; esta tabela é só um retrato,
+a fonte de verdade fica no `schema.yml` (se um campo novo de PII
+entrar, marca lá e o inventário atualiza sozinho, sem precisar tocar
+neste doc).
 
 Olist não entra nessa lista: o dataset público já vem com
 `customer_unique_id` como hash, sem nome/email/CPF — não há PII real
@@ -24,19 +26,22 @@ aplicado direto nas colunas de origem — quem consulta o banco sem
 permissão `UNMASK` vê o dado mascarado, de verdade, no nível do motor.
 
 Mas isso só protege quem consulta o **SQL Server diretamente**. A
-extração da Fase 1 (`pymssql`) lê a coluna como o login dela enxerga —
-e o login usado é o `sa`, que é membro de `sysadmin`. **`sysadmin` tem
-`UNMASK` implícito no SQL Server 2022** (não precisa de `GRANT` — e o
-`GRANT UNMASK ... TO [sa]` nem funcionaria, porque `sa` é login de
-servidor, mapeia pra `dbo` dentro do banco). Então a extração continua
-trazendo o dado real, validado na Fase 7. Ou seja: **o Parquet no
-Bronze tem o dado real, sem máscara**.
+extração da Fase 1 (`pymssql`) roda como `sa` — e sysadmin tem bypass
+**implícito** de Dynamic Data Masking no SQL Server 2022 (testado no
+ambiente real: `sa` via o dado real antes e depois de qualquer grant,
+sem precisar de nada explícito — não é a mesma coisa que "db_owner/
+sysadmin nunca são isentos", que é a suposição errada com que este
+documento começou; ficou corrigida depois de validar). Ou seja: **o
+Parquet no Bronze tem o dado real, sem máscara**, porque é assim que o
+pipeline de extração — rodando como sysadmin — sempre vai enxergar a
+fonte, com ou sem `UNMASK` explícito.
 
-> Em produção o login de extração NÃO seria `sysadmin` — seria um
-> principal dedicado com `GRANT UNMASK` **granular** só nas colunas que
-> ele precisa (`GRANT UNMASK ON Person.EmailAddress(EmailAddress) TO
-> [svc_extracao]`). Aí a proteção seria real também pra quem extrai, e
-> o `GRANT` explícito faria diferença.
+Em produção, o login de extração normalmente NÃO seria sysadmin — seria
+um principal dedicado com `GRANT UNMASK` granular explícito só nas
+colunas que ele precisa ler mascarado-como-real. Aqui, como a Fase 0
+decidiu rodar tudo como `sa` (ambiente local, sem essa fricção), o
+bypass do sysadmin já cobre — mas é uma diferença real entre este
+ambiente local e como isso seria feito num banco de produção.
 
 Por isso a máscara é reaplicada de novo, separadamente, na camada Gold
 (`macros/pii_masking.sql`, usado em `dim_customers_sqlserver.sql`) — é

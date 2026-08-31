@@ -1,5 +1,11 @@
 # Pipeline de Engenharia de Dados Ponta a Ponta — Arquitetura Medallion (100% local, custo zero)
 
+> ⚠️ **Este é o plano ORIGINAL, pré-execução.** Várias decisões mudaram
+> durante a implementação real (ex: governança virou Dynamic Data
+> Masking no SQL Server, não roles no Postgres; nunca houve PR/hooks
+> formais; a versão de Python evoluiu). Para o estado real e as
+> decisões efetivamente tomadas, ver [`docs/progresso.md`](progresso.md).
+
 Projeto guiado para portfólio de Engenheiro(a) de Dados Pleno/Sênior, desenhado para cobrir, com evidência prática, os requisitos das vagas que você está mirando.
 
 ---

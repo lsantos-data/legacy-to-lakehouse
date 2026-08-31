@@ -1,5 +1,7 @@
 # Data Engineering Portfolio — de backoffice legado a plataforma analítica moderna
 
+![CI](https://github.com/lsantos-data/legacy-to-lakehouse/actions/workflows/ci.yml/badge.svg)
+
 Pipeline de dados 100% local e custo zero que simula uma migração real:
 um backoffice corporativo em SQL Server (AdventureWorks) sendo
 modernizado e integrado com dado de e-commerce (Olist, Brasil) e câmbio
@@ -29,7 +31,7 @@ flowchart LR
     end
 
     subgraph Silver["Silver — dbt + DuckDB"]
-        SV["17 staging models<br/>snake_case, tipado, deduplicado"]
+        SV["18 staging models<br/>snake_case, tipado, deduplicado"]
     end
 
     subgraph Gold["Gold — marts de negócio"]
@@ -70,7 +72,7 @@ receita em USD mês a mês entre os dois.
 
 - **AdventureWorks**: 31.465 pedidos, 121.317 itens de pedido, 19.972 pessoas
 - **Olist**: 99.441 pedidos, ~738 mil pontos de geolocalização
-- **17 modelos de staging**, **74 testes dbt**, **4 DAGs no Airflow**
+- **18 modelos de staging**, **81 testes dbt**, **4 DAGs no Airflow**
 
 ## Decisões técnicas que valem uma conversa em entrevista
 
@@ -108,16 +110,31 @@ decidido no papel — detalhes completos em [`docs/progresso.md`](docs/progresso
 
 ## Como rodar
 
-> **Pré-requisitos**: Docker + Docker Compose, ~8GB de RAM livres.
-> Testado em WSL2 (Windows). Ver [`docs/setup.md`](docs/setup.md) pra
-> ajustes de ambiente com pouca RAM.
+> **Pré-requisitos**: Docker + Docker Compose, ~8GB de RAM livres,
+> Python 3.12+. Testado em Windows. Ver [`docs/setup.md`](docs/setup.md)
+> pra ajustes de ambiente com pouca RAM.
 
 ```bash
 git clone https://github.com/lsantos-data/legacy-to-lakehouse.git
 cd legacy-to-lakehouse
 
-cp .env.example .env   # ajuste as credenciais se quiser
+cp .env.example .env
+```
 
+**Gere uma `FERNET_KEY` válida** (o placeholder do `.env.example` não é
+uma chave válida — o Airflow não sobe sem isso) e cole no `.env`:
+```bash
+python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+```
+
+**Baixe os dados de origem** (obrigatório — sem isso os bancos sobem
+vazios) e siga os passos de restore em
+[`docs/setup.md`](docs/setup.md#carga-de-dados-de-origem):
+- Backup do AdventureWorks em `sources/sqlserver_backup/`
+- CSVs do Olist (Kaggle) em `sources/olist_csv/`
+- `scripts/restore_adventureworks.sql` e `scripts/load_olist_to_mysql.py`
+
+```bash
 docker compose up airflow-init   # só no 1º boot
 docker compose up -d
 ```
@@ -129,6 +146,11 @@ troubleshooting e ajustes pra ambiente com pouca RAM em
 
 Pra rodar as transformações dbt localmente (fora do Airflow):
 ```bash
+pip install -r requirements-dbt.txt
+
+# carrega as credenciais do .env pro shell (PowerShell):
+Get-Content .env | ForEach-Object { if ($_ -match '^(.*?)=(.*)$') { [System.Environment]::SetEnvironmentVariable($matches[1], $matches[2]) } }
+
 cd dbt_project
 dbt deps
 dbt run
@@ -144,7 +166,6 @@ dbt_project/     # staging (Silver) + marts (Gold), testes, macros
 quality/         # checagem de qualidade na Bronze (Great Expectations)
 benchmark/       # comparação Pandas vs PySpark
 sql/             # scripts de governança e tuning no SQL Server (fonte)
-scripts/         # carga inicial das fontes (restore do .bak, load dos CSVs)
 docs/            # decisões técnicas detalhadas, fase a fase
 ```
 
@@ -159,3 +180,10 @@ docs/            # decisões técnicas detalhadas, fase a fase
 Construído por [Lucas Santos](https://github.com/lsantos-data) como
 projeto de portfólio — todo o dado usado é sintético ou público
 (AdventureWorks, dataset Olist no Kaggle, API pública do Banco Central).
+
+## Licença
+
+Código sob licença [MIT](LICENSE). Os dados de origem não são
+redistribuídos por este repositório (`sources/` é gitignored) — o
+dataset Olist é [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/)
+(uso não-comercial) e o AdventureWorks é um sample público da Microsoft.

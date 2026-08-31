@@ -29,9 +29,9 @@ explicar de cabeça.
 
 ## O que existe hoje, de fato
 
-**Fontes:** AdventureWorks restaurado no SQL Server (6 tabelas extraídas:
+**Fontes:** AdventureWorks restaurado no SQL Server (7 tabelas extraídas:
 `Sales.SalesOrderHeader/Detail/Customer`, `Person.Person/EmailAddress`,
-`Production.Product`) + Olist carregado no MySQL (9 tabelas) + API do
+`Production.Product`, `Sales.SalesPerson`) + Olist carregado no MySQL (9 tabelas) + API do
 Banco Central (séries SGS `usd_brl`/`eur_brl`).
 
 **Orquestração:** 4 DAGs no Airflow — 3 extratoras (`schedule=None`,
@@ -41,7 +41,7 @@ disparadas só pela mestre) + `bronze_pipeline_master` (`@daily`,
 **Camada Bronze:** Parquet particionado por data no MinIO
 (`{bucket}/{source}/{table}/dt=YYYY-MM-DD/`), simulando S3.
 
-**Camada Silver:** 17 modelos de staging em dbt-duckdb (6 SQL Server + 9
+**Camada Silver:** 18 modelos de staging em dbt-duckdb (7 SQL Server + 9
 MySQL + 2 do BCB, `stg_api_bcb__usd_brl`/`eur_brl`, adicionados na Fase
 4 pra alimentar a ponte de câmbio), lendo o Parquet direto do MinIO via
 `httpfs` — sem carregar dado em lugar nenhum antes de transformar. Todos
@@ -80,7 +80,7 @@ principal). Resultado: Pandas ~3,3× mais rápido nesse volume — esperado,
 já que o overhead fixo de subir a JVM do Spark só se paga em volumes
 bem maiores que cabem mal (ou não cabem) na RAM de um processo só.
 
-**Testes e documentação (Fase 6):** 74 testes dbt (PK/FK em todos os 17
+**Testes e documentação (Fase 6):** 81 testes dbt (PK/FK em todos os 18
 staging + marts, `dbt_utils` pra chave composta em `fct_order_items_olist`,
 um teste customizado validando que `line_total` bate com o cálculo
 `qtd * preço * (1 - desconto)`, não só que não é nulo). Great
