@@ -124,7 +124,7 @@ cp .env.example .env
 **Gere uma `FERNET_KEY` válida** (o placeholder do `.env.example` não é
 uma chave válida — o Airflow não sobe sem isso) e cole no `.env`:
 ```bash
-python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+python -c "import base64,os; print(base64.urlsafe_b64encode(os.urandom(32)).decode())"
 ```
 
 **Baixe os dados de origem** (obrigatório — sem isso os bancos sobem

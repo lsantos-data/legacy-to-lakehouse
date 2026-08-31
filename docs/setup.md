@@ -38,7 +38,7 @@ Edite o `.env`:
 - **`FERNET_KEY` é obrigatória e o placeholder não é uma chave válida** —
   o Airflow não sobe sem uma chave Fernet de verdade. Gere e cole:
   ```bash
-  python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+  python -c "import base64,os; print(base64.urlsafe_b64encode(os.urandom(32)).decode())"
   ```
 - `AIRFLOW__API_AUTH__JWT_SECRET` — qualquer string longa aleatória.
 
