@@ -180,3 +180,27 @@ entrevista:
   — identificada na Fase 3, decisão consciente de não fazer: mais
   volume de tabelas, mas não acrescenta um argumento novo de entrevista
   além do que a Fase 10 já cobriu.
+- 15 `MissingArgumentsPropertyInGenericTestDeprecation` (dbt 1.12) —
+  os testes customizados em `_staging.yml`/`_gold.yml` usam a sintaxe
+  antiga (kwargs direto, sem `arguments:`). Ainda não é erro, mas vira
+  numa versão futura do dbt. Decisão consciente de não reescrever ~15
+  blocos agora — baixo risco de quebra iminente, custo desproporcional
+  ao benefício nesse momento do projeto.
+
+## Bugs reais encontrados via smoke test de regressão pós-Fase 10
+
+Depois que o projeto foi dado como "completo", rodei um smoke test
+verificando as 10 fases contra o estado final do repo (não só cada
+fase isolada no momento em que foi fechada). Achou um bug real:
+
+- **DAG do BCB quebrado desde a Fase 4** — `extract_bcb_api_to_bronze.py`
+  ganhou um `argparse` na Fase 4 (pro backfill com `--start`/`--end`),
+  mas `dags/extract_bcb_api_dag.py` chamava `main()` sem argumento —
+  dentro do Airflow (`LocalExecutor`), isso faz o `argparse` tentar ler
+  `sys.argv` do próprio processo do scheduler e falhar
+  (`unrecognized arguments: scheduler`). Passou despercebido porque o
+  backfill da Fase 4 foi validado via CLI direto (`--start`/`--end`
+  reais), nunca pelo caminho real do Airflow. O DAG irmão
+  (`extract_sqlserver_dag.py`) já fazia `main([])` corretamente — só o
+  do BCB nunca foi atualizado. Corrigido espelhando o padrão do DAG
+  irmão.

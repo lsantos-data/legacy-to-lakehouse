@@ -24,7 +24,11 @@ def extract_bcb_api_to_bronze_dag():
     def extract() -> None:
         from ingestion.extract_bcb_api_to_bronze import main
 
-        main()
+        # main([]) e nao main(): o modulo ganhou argparse na Fase 4 (backfill
+        # --start/--end) e parse_args(None) cai pra sys.argv, que dentro do
+        # task runner do Airflow tem os args do scheduler -> quebra. Mesmo
+        # padrao do extract_sqlserver_dag.py.
+        main([])
 
     extract()
 
