@@ -1,13 +1,18 @@
-# Data Engineering Portfolio — de backoffice legado a plataforma analítica moderna
+# legacy-to-lakehouse
 
-![CI](https://github.com/lsantos-data/legacy-to-lakehouse/actions/workflows/ci.yml/badge.svg)
+**De um backoffice legado em SQL Server a uma plataforma analítica moderna —
+100% local, custo zero.**
 
-Pipeline de dados 100% local e custo zero que simula uma migração real:
-um backoffice corporativo em SQL Server (AdventureWorks) sendo
-modernizado e integrado com dado de e-commerce (Olist, Brasil) e câmbio
-(Banco Central), usando o mesmo stack que aparece nas vagas de Engenheiro
-de Dados Pleno/Sênior no Brasil hoje: **Airflow, dbt, PySpark, SQL
-Server avançado, governança de dados.**
+[![CI](https://github.com/lsantos-data/legacy-to-lakehouse/actions/workflows/ci.yml/badge.svg)](https://github.com/lsantos-data/legacy-to-lakehouse/actions/workflows/ci.yml)
+&nbsp;![licença: MIT](https://img.shields.io/badge/licen%C3%A7a-MIT-blue)
+&nbsp;![ambiente: Docker Compose](https://img.shields.io/badge/ambiente-Docker%20Compose-2496ED)
+&nbsp;![custo: zero](https://img.shields.io/badge/custo-zero-brightgreen)
+
+Pipeline de dados que simula uma migração real: um backoffice corporativo em
+SQL Server (AdventureWorks) sendo modernizado e integrado com dado de
+e-commerce (Olist, Brasil) e câmbio (Banco Central) — usando o mesmo stack
+que aparece nas vagas de Engenheiro de Dados Pleno/Sênior no Brasil hoje:
+**Airflow, dbt, PySpark, SQL Server avançado, governança de dados.**
 
 Todo o ambiente sobe com `docker compose up` — sem conta em nuvem, sem
 cartão de crédito, sem serviço pago.
@@ -73,6 +78,23 @@ receita em USD mês a mês entre os dois.
 - **AdventureWorks**: 31.465 pedidos, 121.317 itens de pedido, 19.972 pessoas
 - **Olist**: 99.441 pedidos, ~738 mil pontos de geolocalização
 - **18 modelos de staging**, **81 testes dbt**, **4 DAGs no Airflow**
+
+## Resultados
+
+- **Migração de view legada validada 1:1** — a view com XQuery/XML nativo do
+  SQL Server virou `regexp_extract` no dbt, batendo linha a linha com a
+  original (19.972 linhas, incluindo os 1.488 stubs).
+- **Tuning com antes/depois medido** — predicado não-sargável reescrito para
+  range + índice de apoio: **686 → 49 leituras lógicas**; Key Lookup
+  eliminado com índice covering: **330 → 4**.
+- **Benchmark Pandas × PySpark** — mesma transformação, ~6M linhas: Pandas
+  **~3,3× mais rápido**. O README explica por que esse era o resultado
+  esperado nesse volume.
+- **Governança testada no motor** — `sa` vê `Ken Sánchez`, o login sem
+  `UNMASK` vê `K*** S***`; a máscara é reaplicada na Gold porque não viaja
+  com a extração.
+- **CI a cada push** — `dbt parse`, lint de SQL e Python, scan de segredo e
+  audit de dependência, sem subir o stack Docker.
 
 ## Decisões técnicas que valem uma conversa em entrevista
 
