@@ -5,14 +5,11 @@
 
 [![CI](https://github.com/lsantos-data/legacy-to-lakehouse/actions/workflows/ci.yml/badge.svg)](https://github.com/lsantos-data/legacy-to-lakehouse/actions/workflows/ci.yml)
 &nbsp;![licença: MIT](https://img.shields.io/badge/licen%C3%A7a-MIT-blue)
-&nbsp;![ambiente: Docker Compose](https://img.shields.io/badge/ambiente-Docker%20Compose-2496ED)
-&nbsp;![custo: zero](https://img.shields.io/badge/custo-zero-brightgreen)
 
 Pipeline de dados que simula uma migração real: um backoffice corporativo em
 SQL Server (AdventureWorks) sendo modernizado e integrado com dado de
-e-commerce (Olist, Brasil) e câmbio (Banco Central) — usando o mesmo stack
-que aparece nas vagas de Engenheiro de Dados Pleno/Sênior no Brasil hoje:
-**Airflow, dbt, PySpark, SQL Server avançado, governança de dados.**
+e-commerce (Olist, Brasil) e câmbio (Banco Central) — com **Airflow, dbt,
+PySpark, SQL Server avançado e governança de dados.**
 
 Todo o ambiente sobe com `docker compose up` — sem conta em nuvem, sem
 cartão de crédito, sem serviço pago.
@@ -39,7 +36,7 @@ flowchart LR
         SV["18 staging models<br/>snake_case, tipado, deduplicado"]
     end
 
-    subgraph Gold["Gold — marts de negócio"]
+    subgraph Gold["Gold — marts por domínio"]
         G1["AdventureWorks<br/>dim/fact"]
         G2["Olist<br/>dim/fact"]
         G3["Câmbio<br/>ponte USD ↔ BRL"]
