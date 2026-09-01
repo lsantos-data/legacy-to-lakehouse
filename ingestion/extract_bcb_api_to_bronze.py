@@ -30,6 +30,8 @@ from datetime import date, datetime
 
 import pandas as pd
 import requests
+from requests.adapters import HTTPAdapter
+from urllib3.util.retry import Retry
 
 from ingestion.common.config import bronze_object_name
 from ingestion.common.minio_client import get_client, upload_dataframe_parquet
@@ -59,9 +61,32 @@ def _fmt(d: str) -> str:
     return datetime.strptime(d, "%d/%m/%Y").strftime("%d/%m/%Y")
 
 
+def _session_with_retry() -> requests.Session:
+    """
+    Retry com backoff exponencial pra falha transitoria de rede (ex: o
+    RemoteDisconnected que ja apareceu num run real). status_forcelist
+    cobre erro do SERVIDOR (5xx) -- nao inclui 4xx de proposito: um 406
+    da API do BCB (janela > ~10 anos) e erro de USO, retentar nao muda
+    nada, so atrasa a falha que precisa ser corrigida no codigo, nao
+    no retry.
+    """
+    session = requests.Session()
+    retry = Retry(
+        total=3,
+        backoff_factor=1,  # espera 1s, 2s, 4s entre tentativas
+        status_forcelist=[500, 502, 503, 504],
+        allowed_methods=["GET"],
+    )
+    session.mount("https://", HTTPAdapter(max_retries=retry))
+    return session
+
+
+_SESSION = _session_with_retry()
+
+
 def fetch_series(code: int, inicio: str, fim: str) -> pd.DataFrame:
     url = BASE_URL.format(code=code, inicio=inicio, fim=fim)
-    resp = requests.get(url, timeout=TIMEOUT, headers={"User-Agent": "data-eng-portfolio/0.1"})
+    resp = _SESSION.get(url, timeout=TIMEOUT, headers={"User-Agent": "data-eng-portfolio/0.1"})
     resp.raise_for_status()
     payload = resp.json()  # [{"data": "dd/mm/aaaa", "valor": "5.1234"}, ...]
 
